@@ -1,0 +1,217 @@
+<!DOCTYPE html><html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Atomic Habits</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body{
+  margin:0;
+  font-family:'Inter', 'Segoe UI', sans-serif;
+  background: linear-gradient(135deg,#fdfbfb,#ebedee);
+}
+.app{
+  max-width:480px;
+  margin:auto;
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+  background: linear-gradient(180deg,#fcefee,#e0f7fa);
+}
+header{
+  padding:20px;
+  text-align:center;
+  background: rgba(255,255,255,0.6);
+  backdrop-filter: blur(10px);
+  border-bottom:1px solid rgba(0,0,0,0.05);
+}
+header h1{
+  margin:0;
+  font-size:20px;
+  font-weight:600;
+  color:#333;
+}
+header p{
+  margin:5px 0 0;
+  font-size:13px;
+  color:#666;
+}
+.content{
+  flex:1;
+  padding:15px;
+  overflow-y:auto;
+}
+.card{
+  background: rgba(255,255,255,0.85);
+  backdrop-filter: blur(12px);
+  padding:16px;
+  border-radius:16px;
+  margin-bottom:16px;
+  box-shadow:0 6px 20px rgba(0,0,0,0.06);
+}
+.section-title{
+  font-size:14px;
+  font-weight:600;
+  margin-bottom:12px;
+  color:#444;
+}
+.task{
+  display:flex;
+  align-items:center;
+  margin-bottom:10px;
+  font-size:14px;
+}
+.task input{
+  margin-right:10px;
+  width:18px;
+  height:18px;
+}
+.streak{
+  text-align:center;
+  font-weight:600;
+  margin-bottom:10px;
+  color:#6c5ce7;
+}
+.bottom-nav{
+  display:flex;
+  border-top:1px solid rgba(0,0,0,0.08);
+  background:white;
+}
+.bottom-nav button{
+  flex:1;
+  padding:14px;
+  border:none;
+  background:none;
+  font-size:14px;
+  font-weight:600;
+  color:#888;
+}
+.bottom-nav button.active{
+  color:#6c5ce7;
+}
+canvas{margin-top:10px;}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+<h1>Atomic Habits</h1>
+<p id="todayDate"></p>
+</header><div class="content"><div id="todayPage"></div><div id="statsPage" style="display:none;">
+<div class="card">
+<div class="section-title">Progress Trend</div>
+<canvas id="trendChart"></canvas>
+</div>
+</div></div><div class="bottom-nav">
+<button onclick="showToday()" id="btnToday" class="active">Today</button>
+<button onclick="showStats()" id="btnStats">Stats</button>
+</div>
+</div><script>
+const tasks=[
+"Wake up early",
+"Morning study",
+"Teach with focus",
+"30 min walk",
+"Evening study",
+"Night revision",
+"Sleep on time"
+];
+
+function getToday(){
+  return new Date().toISOString().split('T')[0];
+}
+
+function getHistory(){
+  return JSON.parse(localStorage.getItem("atomicHistory") || "{}");
+}
+
+function saveHistory(data){
+  localStorage.setItem("atomicHistory", JSON.stringify(data));
+}
+
+function renderToday(){
+  const today=getToday();
+  document.getElementById("todayDate").innerText=today;
+  const container=document.getElementById("todayPage");
+  container.innerHTML="";
+
+  let history=getHistory();
+  if(!history[today]) history[today]={ tasks:{} };
+
+  const streakDiv=document.createElement("div");
+  streakDiv.className="streak";
+  streakDiv.innerText="🔥 Streak: "+calculateStreak()+" days";
+  container.appendChild(streakDiv);
+
+  const card=document.createElement("div");
+  card.className="card";
+
+  tasks.forEach((task,i)=>{
+    const div=document.createElement("div");
+    div.className="task";
+
+    const cb=document.createElement("input");
+    cb.type="checkbox";
+    cb.checked=history[today].tasks[i]||false;
+
+    cb.addEventListener("change",()=>{
+      history[today].tasks[i]=cb.checked;
+      saveHistory(history);
+    });
+
+    div.appendChild(cb);
+    div.appendChild(document.createTextNode(task));
+    card.appendChild(div);
+  });
+
+  container.appendChild(card);
+  saveHistory(history);
+}
+
+function calculateStreak(){
+  let history=getHistory();
+  let dates=Object.keys(history).sort().reverse();
+  let streak=0;
+  for(let d of dates){
+    let completed=Object.values(history[d].tasks||{}).filter(v=>v===true).length;
+    if(completed===tasks.length) streak++;
+    else break;
+  }
+  return streak;
+}
+
+function showToday(){
+  document.getElementById("todayPage").style.display="block";
+  document.getElementById("statsPage").style.display="none";
+  document.getElementById("btnToday").classList.add("active");
+  document.getElementById("btnStats").classList.remove("active");
+}
+
+function showStats(){
+  document.getElementById("todayPage").style.display="none";
+  document.getElementById("statsPage").style.display="block";
+  document.getElementById("btnStats").classList.add("active");
+  document.getElementById("btnToday").classList.remove("active");
+  renderTrend();
+}
+
+function renderTrend(){
+  let history=getHistory();
+  let labels=[];
+  let data=[];
+
+  Object.keys(history).sort().forEach(d=>{
+    let completed=Object.values(history[d].tasks||{}).filter(v=>v===true).length;
+    labels.push(d);
+    data.push(Math.round((completed/tasks.length)*100));
+  });
+
+  new Chart(document.getElementById("trendChart"),{
+    type:'line',
+    data:{labels:labels,datasets:[{label:'Completion %',data:data,tension:0.4,fill:true}]}
+  });
+}
+
+document.addEventListener("DOMContentLoaded",renderToday);
+</script></body>
+</html>
